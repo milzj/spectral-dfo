@@ -89,8 +89,9 @@ python -m scripts.run_trust_region --modified
 
 This creates `output/trust-region/modified-spectral-tr-bobyqa.pdf`. The six
 panels compare only the [modified spectral trust-region method](src/spectral_dfo/modified_trust_region.py)
-and BOBYQA. The rows show error widths 0.1, 0.01 and 0.001. The columns
-show tolerances 0.1 and 0.01. Building PDFO from source may require a
+and BOBYQA. Each panel has its own axes and legend, as in the paper.
+The captions (a)–(f) give the error width (0.1, 0.01 or 0.001 by row)
+and tolerance (0.1 or 0.01 by column). Building PDFO from source may require a
 Fortran compiler.
 
 To reproduce the earlier comparison of the [original method](src/spectral_dfo/trust_region.py)
