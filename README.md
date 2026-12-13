@@ -76,34 +76,28 @@ The two DFD regression variants use unweighted least squares with up to 25
 nearby historical sites within twice the sampling radius, excluding the center.
 BOBYQA is optional through the `bobyqa` extra. The paper script runs only DFD.
 
-## Run the spectral trust-region method
+## Generate the trust-region and BOBYQA data profiles
 
-The [first-order trust-region solver](src/spectral_dfo/trust_region.py) uses
-spectral designs and weights the observations it reuses. To run it on your own
-objective, install the package with `python -m pip install -e .` from the
-repository root. This example requires neither BenDFO nor PDFO.
+This separate experiment compares the [first-order spectral trust-region
+method](src/spectral_dfo/trust_region.py) with BOBYQA through the Python
+interface to PDFO. Follow the setup above through `bash scripts/setup.sh`.
+You can skip the DFD run. From the repository root, run
 
-Pass a deterministic function that takes a one-dimensional NumPy array and
-returns a scalar, a starting point `x0`, and an evaluation budget `max_evals`.
-
-```python
-from spectral_dfo import run_trust_region
-
-
-def objective(y):
-    return (y[0] - 1.0) ** 2 + 2.0 * (y[1] + 2.0) ** 2
-
-
-result = run_trust_region(objective, x0=[0.0, 0.0], max_evals=100)
-print(result.x, result.fun)
-print(result.n_evals, result.n_hits, result.status)
+```bash
+python -m pip install "pdfo==2.2.0"
+python -m scripts.run_trust_region
 ```
 
-The minimum is zero at `[1, -2]`. The solver returns the last accepted point
-(`result.x`) and its objective value (`result.fun`). Only distinct evaluations
-(`n_evals`) count toward the budget. Repeated requests (`n_hits`) use cached
-values. The stopping reason (`status`) is `"budget"` if the solver uses all
-100 evaluations.
+The script creates `output/trust-region/spectral-tr-bobyqa.pdf` with all six
+data profiles. The rows correspond to error widths 0.1, 0.01 and 0.001.
+The columns correspond to accuracy tolerances 0.1 and 0.01. If pip builds
+PDFO from source, you may need a Fortran compiler.
+
+Each solver runs on the same 53 BenDFO starts and five deterministic
+perturbations at each error width, with a budget of `50(d+1)` distinct
+evaluations. The trust-region method weights reused observations in its
+regression. For each case, the best true value found by these two solvers
+defines the target for both. The six paper PDFs are unchanged.
 
 ## Tests
 

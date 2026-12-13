@@ -6,7 +6,7 @@ import numpy as np
 
 
 def first_hits(histories: Mapping[str, np.ndarray], tau: float) -> dict[str, int | None]:
-    """Score one case against the best true value across its three DFD runs.
+    """Score one case against the best true value across the supplied runs.
 
     Each array contains the smooth objective at every charged evaluation,
     starting at the common initial point. A miss is recorded as None.
