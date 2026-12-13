@@ -13,8 +13,10 @@ METHOD_STYLES = {
 }
 
 
-def _draw_panel(ax, grid, fractions, epsilon_power):
+def _draw_panel(ax, grid, fractions, epsilon_power, modified):
     for method, (label, color, style) in METHOD_STYLES.items():
+        if modified and method == "tr":
+            label = "Modified spectral trust-region method"
         ax.step(
             grid,
             fractions[method],
@@ -43,7 +45,7 @@ def _draw_panel(ax, grid, fractions, epsilon_power):
     )
 
 
-def plot_profiles(profiles, savepath: Path) -> None:
+def plot_profiles(profiles, savepath: Path, *, modified=False) -> None:
     """Arrange the error widths by row and the target tolerances by column."""
     settings = {
         "text.usetex": _latex_available(),
@@ -63,7 +65,7 @@ def plot_profiles(profiles, savepath: Path) -> None:
             axes[0, col].set_title(rf"$\tau = 10^{{{tau_power}}}$", fontsize=10.1, pad=5)
             for row, epsilon_power in enumerate((-1, -2, -3)):
                 grid, fractions = profiles[10**epsilon_power, 10**tau_power]
-                _draw_panel(axes[row, col], grid, fractions, epsilon_power)
+                _draw_panel(axes[row, col], grid, fractions, epsilon_power, modified)
 
         fig.legend(
             *axes[0, 0].get_legend_handles_labels(),
@@ -96,4 +98,8 @@ def plot_profiles(profiles, savepath: Path) -> None:
         savepath = Path(savepath)
         savepath.parent.mkdir(parents=True, exist_ok=True)
         title = "Spectral trust-region method and BOBYQA on deterministic BenDFO problems"
+        if modified:
+            title = (
+                "Modified spectral trust-region method and BOBYQA on deterministic BenDFO problems"
+            )
         fig.savefig(savepath, metadata={"Title": title})

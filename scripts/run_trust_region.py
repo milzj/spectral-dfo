@@ -1,12 +1,19 @@
 """Generate the separate spectral trust-region and BOBYQA data profiles."""
 
+import argparse
 from pathlib import Path
 
 import numpy as np
 
 from scripts.plot_trust_region import plot_profiles
 from scripts.run_benchmark import BUDGET, TOLERANCES, WIDTHS
-from spectral_dfo import CachedObjective, load_problems, run_pdfo, run_trust_region
+from spectral_dfo import (
+    CachedObjective,
+    load_problems,
+    run_modified_trust_region,
+    run_pdfo,
+    run_trust_region,
+)
 from spectral_dfo.perturbations import MODELS, observe
 from spectral_dfo.profiles import data_profile, first_hits
 
@@ -25,11 +32,11 @@ def run_bobyqa(objective: CachedObjective, x0, *, max_evals: int) -> None:
     raise RuntimeError("BOBYQA repeatedly exhausted its request limit on cached values")
 
 
-def run_pair(problem, model, epsilon):
+def run_pair(problem, model, epsilon, *, modified=False):
     """Record true values for scoring. Both solvers see only perturbed values."""
     budget = BUDGET * (problem.n + 1)
 
-    def history(solver):
+    def history(solver, **options):
         values = []
 
         def objective(y):
@@ -39,13 +46,18 @@ def run_pair(problem, model, epsilon):
                 return observe(y, value, model, epsilon)
 
         cached = CachedObjective(objective, max_evals=budget)
-        solver(cached, problem.x0.copy(), max_evals=budget)
+        solver(cached, problem.x0.copy(), max_evals=budget, **options)
         return np.asarray(values)
 
-    return {"bobyqa": history(run_bobyqa), "tr": history(run_trust_region)}
+    bobyqa = history(run_bobyqa)
+    if modified:
+        tr = history(run_modified_trust_region, epsilon=epsilon)
+    else:
+        tr = history(run_trust_region)
+    return {"bobyqa": bobyqa, "tr": tr}
 
 
-def compute_profiles(problems):
+def compute_profiles(problems, *, modified=False):
     """Solve once per perturbation and error width, then score both tolerances."""
     problems = list(problems)
     profiles = {}
@@ -53,7 +65,7 @@ def compute_profiles(problems):
         hits = {tau: {"tr": [], "bobyqa": []} for tau in TOLERANCES}
         for problem in problems:
             for model in MODELS:
-                pair = run_pair(problem, model, epsilon)
+                pair = run_pair(problem, model, epsilon, modified=modified)
                 for tau in TOLERANCES:
                     for method, time in first_hits(pair, tau).items():
                         normalized = np.inf if time is None else time / (problem.n + 1)
@@ -64,5 +76,14 @@ def compute_profiles(problems):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--modified",
+        action="store_true",
+        help="Compare the modified spectral trust-region method with BOBYQA.",
+    )
+    args = parser.parse_args()
     output = Path(__file__).resolve().parents[1] / "output" / "trust-region"
-    plot_profiles(compute_profiles(load_problems()), output / "spectral-tr-bobyqa.pdf")
+    filename = "modified-spectral-tr-bobyqa.pdf" if args.modified else "spectral-tr-bobyqa.pdf"
+    profiles = compute_profiles(load_problems(), modified=args.modified)
+    plot_profiles(profiles, output / filename, modified=args.modified)

@@ -28,15 +28,17 @@ def test_a_repeated_bobyqa_request_does_not_consume_a_distinct_evaluation(monkey
     assert visited == [2, 1, 0]
 
 
-def test_profiles_score_both_tolerances_from_the_same_pair_of_runs(monkeypatch):
+@pytest.mark.parametrize("modified", [False, True])
+def test_profiles_score_both_tolerances_from_the_same_pair_of_runs(monkeypatch, modified):
     runs = []
 
-    def example_pair(problem, model, epsilon):
-        runs.append((model, epsilon))
+    def example_pair(problem, model, epsilon, *, modified):
+        runs.append((model, epsilon, modified))
         return {"tr": np.array([100, 8, 2]), "bobyqa": np.array([100, 15, 0])}
 
     monkeypatch.setattr(comparison, "run_pair", example_pair)
-    profiles = comparison.compute_profiles([SimpleNamespace(n=2)])
+    profiles = comparison.compute_profiles([SimpleNamespace(n=2)], modified=modified)
+    assert all(flag == modified for _, _, flag in runs)
     assert len(runs) == len(set(runs)) == 15
     assert len(profiles) == 6
     # The joint best is zero, so the two targets are 10 and 1.
@@ -49,12 +51,42 @@ def test_profiles_score_both_tolerances_from_the_same_pair_of_runs(monkeypatch):
     assert strict["bobyqa"][-1] == 1
 
 
+def test_modified_pair_uses_only_the_modified_solver_and_bobyqa(monkeypatch):
+    problem = SimpleNamespace(n=1, x0=np.array([2.0]), f=lambda x: x[0] ** 2)
+
+    def modified_solver(objective, x0, *, epsilon, max_evals):
+        assert epsilon == 0.1
+        assert max_evals == 100
+        objective(x0)
+        # The repeated request is cached. The observation is rounded to 0.2.
+        assert objective([0.45]) == pytest.approx(0.2)
+        objective([0.45])
+
+    def bobyqa(objective, x0, *, max_evals):
+        objective(x0)
+        objective([0.0])
+
+    def original_solver(*args, **kwargs):
+        pytest.fail("The original method must not contribute to the modified pair.")
+
+    monkeypatch.setattr(comparison, "run_modified_trust_region", modified_solver)
+    monkeypatch.setattr(comparison, "run_trust_region", original_solver)
+    monkeypatch.setattr(comparison, "run_bobyqa", bobyqa)
+    pair = comparison.run_pair(problem, "round", 0.1, modified=True)
+
+    # Targets use the true values at distinct sites, including trial points.
+    assert set(pair) == {"tr", "bobyqa"}
+    np.testing.assert_allclose(pair["tr"], [4, 0.45**2])
+    np.testing.assert_allclose(pair["bobyqa"], [4, 0])
+
+
 @pytest.mark.integration
-def test_trust_region_comparison_writes_one_six_panel_pdf(tmp_path):
+@pytest.mark.parametrize("modified", [False, True])
+def test_trust_region_comparison_writes_one_six_panel_pdf(tmp_path, modified):
     pytest.importorskip("pdfo")
     rosenbrock = next(p for p in load_problems() if p.nprob == 4)
-    profiles = comparison.compute_profiles([rosenbrock])
+    profiles = comparison.compute_profiles([rosenbrock], modified=modified)
     pdf = tmp_path / "trust-region" / "spectral-tr-bobyqa.pdf"
-    plot_profiles(profiles, pdf)
+    plot_profiles(profiles, pdf, modified=modified)
     assert len(profiles) == 6
     assert pdf.read_bytes().startswith(b"%PDF-")

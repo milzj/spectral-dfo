@@ -6,8 +6,8 @@ from spectraldesign import compute_spectral_design_auto
 from .objective import BudgetReached, CachedObjective, Result, prepare
 
 
-def _fit(objective: CachedObjective, x, fx, delta):
-    """Return the model gradient and the best observation used to fit it."""
+def _fit(objective: CachedObjective, x, fx, delta, *, safeguard=False):
+    """Fit a weighted slope and find the best sample. Optionally bound the design factor."""
     offsets = (objective.points - x) / delta
     norm_sq = np.einsum("ij,ij->i", offsets, offsets)
     nearby = (norm_sq > 0) & (norm_sq <= 9) & np.isfinite(objective.values)
@@ -24,6 +24,23 @@ def _fit(objective: CachedObjective, x, fx, delta):
         directions = design.X.T
     else:
         directions = np.eye(d)
+
+    # For the modified solver, bound sqrt(number of rows / smallest eigenvalue)
+    # by 2 sqrt(d). Check before sampling so discarded probes cost nothing.
+    quality = None
+    if safeguard:
+        quality = np.sqrt(d)
+        if len(u):
+            gram = weighted.T @ weighted + directions.T @ directions
+            smallest = np.linalg.eigvalsh(gram)[0]
+            count = len(u) + len(directions)
+            if smallest >= count / (4 * d):
+                quality = np.sqrt(count / smallest)
+            else:
+                # Discard the prior for this fit only. Leave the cache intact.
+                weighted, weights = weighted[:0], weights[:0]
+                u, old_points, old_values = u[:0], old_points[:0], old_values[:0]
+                directions = np.eye(d)
 
     # A cached probe supplies its prescribed row even though it adds no history entry.
     probes = x + delta * directions
@@ -43,7 +60,7 @@ def _fit(objective: CachedObjective, x, fx, delta):
     candidates = np.concatenate((old_values, values))
     j = np.argmin(candidates)
     best = old_points[j] if j < len(u) else probes[j - len(u)]
-    return slope, best, candidates[j]
+    return slope, best, candidates[j], quality
 
 
 def run_trust_region(f, x0, *, max_evals: int) -> Result:
@@ -69,7 +86,7 @@ def run_trust_region(f, x0, *, max_evals: int) -> Result:
             model = _fit(objective, x, fx, delta)
             if model is None:
                 return objective.result(x, fx, "invalid_model")
-            gradient, sample, sample_value = model
+            gradient, sample, sample_value, _ = model
             norm = np.linalg.norm(gradient)
             if not np.isfinite(norm):
                 return objective.result(x, fx, "invalid_model")

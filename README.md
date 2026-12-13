@@ -48,7 +48,7 @@ cases reaching the target by the indicated normalized budget.
 
 ## Evaluations and regression
 
-Both DFD and the first-order spectral trust-region method accept a deterministic
+DFD and both first-order spectral trust-region methods accept a deterministic
 Python callable. Each solver creates a fresh evaluation table. Pass a
 `CachedObjective` directly to inspect the points and values after the run.
 
@@ -65,7 +65,7 @@ floating-point coordinates reuse the observation at no evaluation cost. Two
 different points with the same observed value still count separately. Use a
 fresh table when changing the objective or perturbation.
 
-Both spectral methods use Algorithm 1 of [spectraldesign v4](https://zenodo.org/records/25163356)
+All spectral variants use Algorithm 1 of [spectraldesign v4](https://zenodo.org/records/25163356)
 with `fewest_distinct_points=False`. With no prior, the initial design is the
 coordinate basis. Each distinct reused site enters the prior once. If a design
 vector occurs $m$ times among the columns of $X$, its squared residual enters
@@ -78,26 +78,46 @@ BOBYQA is optional through the `bobyqa` extra. The paper script runs only DFD.
 
 ## Generate the trust-region and BOBYQA data profiles
 
-This separate experiment compares the [first-order spectral trust-region
-method](src/spectral_dfo/trust_region.py) with BOBYQA through the Python
-interface to PDFO. Follow the setup above through `bash scripts/setup.sh`.
-You can skip the DFD run. From the repository root, run
+For the comparison in the response letter, follow the setup above through
+`bash scripts/setup.sh`. You can skip the DFD run. From the repository root,
+install the optional Python interface to BOBYQA and run
 
 ```bash
 python -m pip install "pdfo==2.2.0"
-python -m scripts.run_trust_region
+python -m scripts.run_trust_region --modified
 ```
 
-The script creates `output/trust-region/spectral-tr-bobyqa.pdf` with all six
-data profiles. The rows correspond to error widths 0.1, 0.01 and 0.001.
-The columns correspond to accuracy tolerances 0.1 and 0.01. If pip builds
-PDFO from source, you may need a Fortran compiler.
+This creates `output/trust-region/modified-spectral-tr-bobyqa.pdf`. The six
+panels compare only the [modified spectral trust-region method](src/spectral_dfo/modified_trust_region.py)
+and BOBYQA. The rows show error widths 0.1, 0.01 and 0.001. The columns
+show tolerances 0.1 and 0.01. Building PDFO from source may require a
+Fortran compiler.
 
-Each solver runs on the same 53 BenDFO starts and five deterministic
-perturbations at each error width, with a budget of `50(d+1)` distinct
-evaluations. The trust-region method weights reused observations in its
-regression. For each case, the best true value found by these two solvers
-defines the target for both. The six paper PDFs are unchanged.
+To reproduce the earlier comparison of the [original method](src/spectral_dfo/trust_region.py)
+with BOBYQA, run `python -m scripts.run_trust_region` without the flag.
+It writes `output/trust-region/spectral-tr-bobyqa.pdf`. Neither command
+changes the six DFD figures.
+
+Each comparison uses the same 53 BenDFO starts and five perturbations at
+each error width. The budget is $50(d+1)$ distinct evaluations per solver
+and case. Each pair sets its own reference using the lowest true value
+either solver evaluated. Profiles count the first evaluation reaching
+the target, including model probes and trial points.
+
+Both trust-region methods weight nearby observations in the regression.
+The modified method checks the design before sampling and uses a coordinate
+fit if the smallest eigenvalue of the design Gram matrix is below the
+number of regression equations divided by $4d$. It tries a conjugate
+direction when it gives sufficient predicted descent and a shorter step
+when the boundary trial fails to improve the observed value. It contracts
+the radius by a factor of 0.7 on a zero fitted slope or insufficient progress.
+
+The modified solver takes the full error width as `epsilon`, a bound on errors
+in differences. It scores each fitted center using its slope norm and an
+estimate of the model error. Its recommendation is the best observation
+within `score / curvature_scale` of the lowest-scoring center. This uses the
+cache without further evaluations. The comparison uses `curvature_scale=1`.
+The result also reports the last accepted center and the stopping reason.
 
 ## Tests
 
