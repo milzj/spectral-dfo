@@ -1,41 +1,25 @@
-"""Test that every smooth Moré–Wild instance loads and evaluates at its `x0`.
+"""BenDFO supplies the unperturbed functions and the starting points."""
 
-Requires BenDFO/py on PYTHONPATH; the test is skipped automatically if BenDFO
-is not present.
-"""
-from __future__ import annotations
-import os
 import numpy as np
 import pytest
 
+from spectral_dfo import load_problems
 
-def _bendfo_available() -> bool:
-    try:
-        from spectral_dfo.problems import _ensure_bendfo_on_path
-        _ensure_bendfo_on_path()
-        return True
-    except Exception:
-        return False
+pytestmark = pytest.mark.integration
 
 
-@pytest.mark.skipif(not _bendfo_available(), reason="BenDFO/py not on PYTHONPATH")
-def test_all_smooth_problems_load_and_evaluate():
-    from spectral_dfo import load_problems
-    n_loaded = 0
-    for p in load_problems():
-        assert p.x0.ndim == 1
-        assert len(p.x0) == p.n
-        v = p.f(p.x0)
-        assert np.isfinite(v), f"{p.name}: f(x0) = {v}"
-        n_loaded += 1
-    assert n_loaded == 53, f"Expected 53 smooth instances, got {n_loaded}"
+def test_all_53_starts_have_finite_smooth_values():
+    problems = list(load_problems())
+    assert len(problems) == 53
+    assert {problem.nprob for problem in problems} == set(range(1, 23))
+    for problem in problems:
+        assert problem.x0.shape == (problem.n,)
+        assert np.isfinite(problem.f(problem.x0)), problem.name
 
 
-@pytest.mark.skipif(not _bendfo_available(), reason="BenDFO/py not on PYTHONPATH")
-def test_subset_loading():
-    from spectral_dfo import load_problems
-    subset = [(4, 2, 2, 0), (7, 2, 2, 0)]   # Rosenbrock standard + Helical Valley
-    ps = list(load_problems(subset=subset))
-    assert len(ps) == 2
-    assert ps[0].nprob == 4
-    assert ps[0].n == 2
+def test_rosenbrock_has_standard_and_tenfold_starts():
+    standard, scaled = [p for p in load_problems() if p.nprob == 4]
+    np.testing.assert_allclose(standard.x0, [-1.2, 1.0])
+    np.testing.assert_allclose(scaled.x0, 10 * standard.x0)
+    assert standard.f(standard.x0) == pytest.approx(24.2)
+    assert scaled.f(np.ones(2)) == 0
