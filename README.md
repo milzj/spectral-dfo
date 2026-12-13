@@ -26,7 +26,7 @@ To regenerate the figures, you can delete `output/` and run the same command
 used to produce the PDFs below. The script creates the directories it needs.
 
 ```bash
-python scripts/run_benchmark.py
+python -m scripts.run_benchmark
 ```
 
 | Error width | τ = 0.1 | τ = 0.01 |

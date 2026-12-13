@@ -90,6 +90,19 @@ def test_decrease_of_one_tenth_fails_the_one_ninth_rule():
     np.testing.assert_array_equal(result.x, [0.0])
 
 
+def test_one_saved_neighbor_contributes_to_the_first_regression():
+    objective = CachedObjective(lambda x: 2 * x[0] - 3 * x[1])
+    objective([0.0, 0.5])
+    center = np.zeros(2)
+    value = objective(center)
+
+    # The saved point gives the second slope. Only the first axis needs a probe.
+    gradient = _gradient(objective, center, value, 1.0, "coordinate")
+
+    np.testing.assert_allclose(gradient, [2.0, -3.0])
+    np.testing.assert_array_equal(objective.points, [[0, 0.5], [0, 0], [1, 0]])
+
+
 def test_reuse_excludes_the_center_before_selecting_25_nearest_sites():
     objective = CachedObjective(np.sum)
     for coordinate in [0, 25, -25, *range(1, 25)]:

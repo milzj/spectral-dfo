@@ -29,3 +29,20 @@ jobs:
         run: |
           bash scripts/setup.sh
           python -m pytest -m integration
+
+  bobyqa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install the optional BOBYQA solver
+        run: |
+          # The PDFO 2.2.0 Linux wheel was built against NumPy 1.x.
+          python -m pip install -e ".[dev,bobyqa]" "pdfo==2.2.0" "numpy<2"
+          python -c "from pdfo import pdfo"
+      - name: Test BOBYQA and the trust-region comparison
+        run: |
+          bash scripts/setup.sh
+          python -m pytest tests/test_pdfo.py tests/test_trust_region_profiles.py

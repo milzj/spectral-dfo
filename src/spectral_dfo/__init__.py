@@ -17,4 +17,4 @@ __all__ = [
     "run_trust_region",
 ]
 
-__version__ = "0.1.0"
+__version__ = "5.0.0"

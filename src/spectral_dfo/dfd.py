@@ -13,7 +13,7 @@ _TRIAL_INDICES = (0,) + tuple(i for j in range(1, 31) for i in (-j, j))
 
 def _prior(objective: CachedObjective, x, delta):
     """Select up to 25 nearby, finite observations, excluding the center."""
-    if objective.n_evals < x.size + 1:
+    if objective.n_evals < 2:
         return np.empty((x.size, 0)), np.empty(0)
 
     offsets = objective.points - x
