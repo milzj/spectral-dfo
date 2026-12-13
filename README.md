@@ -74,9 +74,36 @@ to $X X^\top$ even though only one function value is needed.
 
 The two DFD regression variants use unweighted least squares with up to 25
 nearby historical sites within twice the sampling radius, excluding the center.
-The trust-region method weights the reused observations. Its implementation is
-available separately in [trust_region.py](src/spectral_dfo/trust_region.py).
 BOBYQA is optional through the `bobyqa` extra. The paper script runs only DFD.
+
+## Run the spectral trust-region method
+
+The [first-order trust-region solver](src/spectral_dfo/trust_region.py) uses
+spectral designs and weights the observations it reuses. To run it on your own
+objective, install the package with `python -m pip install -e .` from the
+repository root. This example requires neither BenDFO nor PDFO.
+
+Pass a deterministic function that takes a one-dimensional NumPy array and
+returns a scalar, a starting point `x0`, and an evaluation budget `max_evals`.
+
+```python
+from spectral_dfo import run_trust_region
+
+
+def objective(y):
+    return (y[0] - 1.0) ** 2 + 2.0 * (y[1] + 2.0) ** 2
+
+
+result = run_trust_region(objective, x0=[0.0, 0.0], max_evals=100)
+print(result.x, result.fun)
+print(result.n_evals, result.n_hits, result.status)
+```
+
+The minimum is zero at `[1, -2]`. The solver returns the last accepted point
+(`result.x`) and its objective value (`result.fun`). Only distinct evaluations
+(`n_evals`) count toward the budget. Repeated requests (`n_hits`) use cached
+values. The stopping reason (`status`) is `"budget"` if the solver uses all
+100 evaluations.
 
 ## Tests
 
