@@ -43,10 +43,10 @@ def _draw_original_panel(ax, grid, fractions, epsilon_power):
     )
 
 
-def _modified_figure(profiles):
+def _response_figure(profiles):
     """Match the paper's six separately captioned panels in a single PDF."""
     styles = {
-        "tr": ("-", "tab:blue", "Modified spectral trust-region method"),
+        "tr": ("-", "tab:blue", "Spectral trust-region method"),
         "bobyqa": ("--", "tab:orange", "BOBYQA"),
     }
     fig = Figure(figsize=(11.75, 12.5))
@@ -128,9 +128,8 @@ def plot_profiles(profiles, savepath: Path, *, modified=False) -> None:
         )
 
     with mpl.rc_context(settings):
-        fig = _modified_figure(profiles) if modified else _original_figure(profiles)
-        method = "Modified spectral" if modified else "Spectral"
-        title = f"{method} trust-region method and BOBYQA on deterministic BenDFO problems"
+        fig = _response_figure(profiles) if modified else _original_figure(profiles)
+        title = "Spectral trust-region method and BOBYQA on deterministic BenDFO problems"
         savepath = Path(savepath)
         savepath.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(savepath, metadata={"Title": title})

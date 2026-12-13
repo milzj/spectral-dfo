@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from scripts import run_trust_region as comparison
-from scripts.plot_trust_region import _modified_figure, plot_profiles
+from scripts.plot_trust_region import _response_figure, plot_profiles
 from spectral_dfo import CachedObjective, load_problems
 
 
@@ -86,7 +86,7 @@ def test_each_response_panel_has_its_own_axes_caption_and_two_solver_legend():
         for width in (0.1, 0.01, 0.001)
         for tau in (0.1, 0.01)
     }
-    figure = _modified_figure(profiles)
+    figure = _response_figure(profiles)
 
     assert len(figure.subfigs) == 6
     for panel in figure.subfigs:
@@ -94,7 +94,7 @@ def test_each_response_panel_has_its_own_axes_caption_and_two_solver_legend():
         assert ax.get_xlabel() == r"Function evaluations / $(d+1)$"
         assert ax.get_ylabel() == "Fraction of problems solved"
         labels = [text.get_text() for text in ax.get_legend().get_texts()]
-        assert labels == ["Modified spectral trust-region method", "BOBYQA"]
+        assert labels == ["Spectral trust-region method", "BOBYQA"]
     captions = {panel.texts[0].get_text() for panel in figure.subfigs}
     assert len(captions) == 6
     assert all(r"\varepsilon" in caption and r"\tau" in caption for caption in captions)

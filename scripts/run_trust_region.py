@@ -77,13 +77,19 @@ def compute_profiles(problems, *, modified=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--modified",
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument(
+        "--response",
         action="store_true",
-        help="Compare the modified spectral trust-region method with BOBYQA.",
+        help="Generate Figure R1 comparing the spectral trust-region method with BOBYQA.",
     )
+    # Keep the previous command and its output path working.
+    options.add_argument("--modified", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     output = Path(__file__).resolve().parents[1] / "output" / "trust-region"
+    if args.response:
+        output = output / "response"
     filename = "modified-spectral-tr-bobyqa.pdf" if args.modified else "spectral-tr-bobyqa.pdf"
-    profiles = compute_profiles(load_problems(), modified=args.modified)
-    plot_profiles(profiles, output / filename, modified=args.modified)
+    use_response_solver = args.response or args.modified
+    profiles = compute_profiles(load_problems(), modified=use_response_solver)
+    plot_profiles(profiles, output / filename, modified=use_response_solver)

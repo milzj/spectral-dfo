@@ -84,11 +84,11 @@ install the optional Python interface to BOBYQA and run
 
 ```bash
 python -m pip install "pdfo==2.2.0"
-python -m scripts.run_trust_region --modified
+python -m scripts.run_trust_region --response
 ```
 
-This creates `output/trust-region/modified-spectral-tr-bobyqa.pdf`. The six
-panels compare only the [modified spectral trust-region method](src/spectral_dfo/modified_trust_region.py)
+This creates `output/trust-region/response/spectral-tr-bobyqa.pdf`. The six
+panels compare only the [spectral trust-region method](src/spectral_dfo/modified_trust_region.py)
 and BOBYQA. Each panel has its own axes and legend, as in the paper.
 The captions (a)–(f) give the error width (0.1, 0.01 or 0.001 by row)
 and tolerance (0.1 or 0.01 by column). Building PDFO from source may require a
@@ -106,14 +106,14 @@ either solver evaluated. Profiles count the first evaluation reaching
 the target, including model probes and trial points.
 
 Both trust-region methods weight nearby observations in the regression.
-The modified method checks the design before sampling and uses a coordinate
+The method in Figure R1 checks the design before sampling and uses a coordinate
 fit if the smallest eigenvalue of the design Gram matrix is below the
 number of regression equations divided by $4d$. It tries a conjugate
 direction when it gives sufficient predicted descent and a shorter step
 when the boundary trial fails to improve the observed value. It contracts
 the radius by a factor of 0.7 on a zero fitted slope or insufficient progress.
 
-The modified solver takes the full error width as `epsilon`, a bound on errors
+The solver in Figure R1 takes the full error width as `epsilon`, a bound on errors
 in differences. It scores each fitted center using its slope norm and an
 estimate of the model error. Its recommendation is the best observation
 within `score / curvature_scale` of the lowest-scoring center. This uses the
