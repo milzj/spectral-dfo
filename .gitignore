@@ -1,39 +1,27 @@
-.DS_Store/
-
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
 *.egg-info/
-*.egg
 .pytest_cache/
 .ruff_cache/
-
-# Virtual envs
 .venv/
 venv/
 env/
-
-# Build artifacts
 build/
 dist/
 
-# External deps cloned by setup.sh
+# Local experiments and external sources
+experiments/
 scripts/BenDFO/
 scripts/COMMITS.txt
+output/*
+!output/epsilon-1e-*/
+output/epsilon-1e-*/*
+!output/epsilon-1e-*/data_profile_tau1e-*.pdf
 
-# Generated outputs
-output/
-output_smoke/
-figures/
-figures_smoke/
-
-# Editor / OS
+# Editor and OS
 .DS_Store
 .idea/
 .vscode/
 *.swp
-
-# Generated outputs
-output/
 *.tmp

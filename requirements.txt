@@ -21,15 +21,12 @@ numpy==2.4.4
     #   contourpy
     #   matplotlib
     #   pandas
-    #   pdfo
     #   scipy
     #   spectral-dfo (pyproject.toml)
     #   spectraldesign
 packaging==26.2
     # via matplotlib
 pandas==3.0.3
-    # via spectral-dfo (pyproject.toml)
-pdfo==2.2.0
     # via spectral-dfo (pyproject.toml)
 pillow==12.2.0
     # via matplotlib
@@ -40,10 +37,8 @@ python-dateutil==2.9.0.post0
     #   matplotlib
     #   pandas
 scipy==1.17.1
-    # via
-    #   pdfo
-    #   spectral-dfo (pyproject.toml)
+    # via spectral-dfo (pyproject.toml)
 six==1.17.0
     # via python-dateutil
-spectraldesign @ https://zenodo.org/records/20347229/files/milzj/spectraldesign-v3.zip?download=1
+spectraldesign @ https://zenodo.org/records/25163356/files/milzj/spectraldesign-v4.zip?download=1
     # via spectral-dfo (pyproject.toml)

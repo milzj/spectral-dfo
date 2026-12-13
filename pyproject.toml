@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "spectral-dfo"
 version = "0.1.0"
-description = "DFBD with spectral-design sampling and forward FD, compared to PDFO on the Moré–Wild smooth test set."
+description = "Deterministic derivative-free optimization with spectral designs."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -16,7 +16,7 @@ keywords = [
     "derivative-free optimization",
     "spectral design",
     "DFO",
-    "noisy optimization",
+    "deterministic optimization",
     "benchmark",
 ]
 classifiers = [
@@ -30,11 +30,11 @@ dependencies = [
     "scipy>=1.10",
     "matplotlib>=3.7",
     "pandas>=2.0",
-    "pdfo>=2.2,<3",
-    "spectraldesign @ https://zenodo.org/records/20347229/files/milzj/spectraldesign-v3.zip?download=1",
+    "spectraldesign @ https://zenodo.org/records/25163356/files/milzj/spectraldesign-v4.zip?download=1",
 ]
 
 [project.optional-dependencies]
+bobyqa = ["pdfo>=2.2,<3"]
 dev = [
     "pytest>=7",
     "pytest-xdist>=3",
@@ -55,6 +55,8 @@ packages = ["src/spectral_dfo"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = ["integration: requires a local BenDFO checkout"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100

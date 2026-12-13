@@ -1,103 +1,46 @@
-"""Moré–Wild (2009) data profiles and Dolan–Moré (2002) performance profiles.
+"""First attainment of Moré–Wild targets and exact data profiles."""
 
-Both treat each `(method, problem)` pair as a best-so-far trajectory of length
-`max_evals`.  The convergence test is
-    f(x_t) <= tau * f0 + (1 - tau) * fL,
-with `fL` the lower envelope of best-so-far values across all methods on that
-problem.
-"""
-from __future__ import annotations
+from collections.abc import Mapping, Sequence
+
 import numpy as np
-from typing import Mapping, Sequence
 
 
-def evals_to_reach(traj: np.ndarray, target: float) -> int | None:
-    """Return the smallest 1-indexed evaluation count `t` with `traj[t-1] <= target`,
-    or `None` if never reached.
+def first_hits(histories: Mapping[str, np.ndarray], tau: float) -> dict[str, int | None]:
+    """Score one case against the best true value across its three DFD runs.
 
-    If `target` is not finite (inf or NaN), the convergence test is ill-defined
-    and we return `None` -- this guards against the IEEE quirk that
-    `inf <= inf` is True, which would otherwise mark an all-inf trajectory
-    "solved" on overflow-prone problems where `f(x_0)` already returned `inf`
-    (e.g. some Moré–Wild perturbed starts like Mancino, Watson, Osborne 2).
+    Each array contains the smooth objective at every charged evaluation,
+    starting at the common initial point. A miss is recorded as None.
     """
-    if not np.isfinite(target):
-        return None
-    mask = traj <= target
-    if not np.any(mask):
-        return None
-    return int(np.argmax(mask)) + 1
+    if not 0 < tau < 1:
+        raise ValueError("tau must be strictly between zero and one")
+    finite = {m: np.where(np.isfinite(g), g, np.inf) for m, g in histories.items()}
+    start = next(iter(finite.values()))[0]
+    if not np.isfinite(start) or any(g[0] != start for g in finite.values()):
+        raise ValueError("All runs must have the same finite starting value")
+
+    best = min(g.min() for g in finite.values())
+    target = start if start == best else tau * start + (1 - tau) * best
+    hits = {}
+    for method, values in finite.items():
+        indices = np.flatnonzero(values <= target)
+        hits[method] = int(indices[0]) + 1 if indices.size else None
+    return hits
 
 
 def data_profile(
-    trajs: Mapping[str, Mapping[str, np.ndarray]],
-    problem_dims: Mapping[str, int],
-    f0: Mapping[str, float],
-    fL: Mapping[str, float],
-    tau: float,
-    kappa_max: float = 100.0,
-    n_kappa: int = 400,
+    normalized_hits: Mapping[str, Sequence[float]], max_budget: float = 50
 ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
-    """Moré–Wild data profile.
+    """Compute the solved fraction at every jump, including the budget endpoint.
 
-    Returns `(kappa_grid, profiles)` where `profiles[method]` is the fraction
-    of problems for which `method` reached the τ-target within `kappa·(n+1)`
-    function evaluations.
+    Supply the first hit divided by d + 1 for each case, or infinity for a miss.
     """
-    methods = list(trajs.keys())
-    problems = list(problem_dims.keys())
-    kappa_grid = np.linspace(0.0, kappa_max, n_kappa)
-    profiles = {s: np.zeros(n_kappa) for s in methods}
-    P = max(len(problems), 1)
-    for s in methods:
-        for j, kappa in enumerate(kappa_grid):
-            count = 0
-            for p in problems:
-                n = problem_dims[p]
-                budget = int(np.floor(kappa * (n + 1)))
-                if budget == 0:
-                    continue
-                target = tau * f0[p] + (1.0 - tau) * fL[p]
-                t = evals_to_reach(trajs[s][p][:min(budget, len(trajs[s][p]))], target)
-                if t is not None:
-                    count += 1
-            profiles[s][j] = count / P
-    return kappa_grid, profiles
-
-
-def perf_profile(
-    trajs: Mapping[str, Mapping[str, np.ndarray]],
-    problem_dims: Mapping[str, int],
-    f0: Mapping[str, float],
-    fL: Mapping[str, float],
-    tau: float,
-    alpha_max: float = 20.0,
-    n_alpha: int = 400,
-) -> tuple[np.ndarray, dict[str, np.ndarray]]:
-    """Dolan–Moré performance profile."""
-    methods = list(trajs.keys())
-    problems = list(problem_dims.keys())
-    # cost matrix
-    t = {s: {} for s in methods}
-    for p in problems:
-        target = tau * f0[p] + (1.0 - tau) * fL[p]
-        for s in methods:
-            ev = evals_to_reach(trajs[s][p], target)
-            t[s][p] = ev if ev is not None else np.inf
-    best_per_prob = {p: min(t[s][p] for s in methods) for p in problems}
-
-    alpha_grid = np.linspace(1.0, alpha_max, n_alpha)
-    profiles = {s: np.zeros(n_alpha) for s in methods}
-    P = max(len(problems), 1)
-    for s in methods:
-        ratios = []
-        for p in problems:
-            best = best_per_prob[p]
-            if best == np.inf or t[s][p] == np.inf:
-                ratios.append(np.inf)
-            else:
-                ratios.append(t[s][p] / best)
-        ratios = np.asarray(ratios)
-        for j, a in enumerate(alpha_grid):
-            profiles[s][j] = float(np.sum(ratios <= a)) / P
-    return alpha_grid, profiles
+    times = {m: np.sort(hits) for m, hits in normalized_hits.items()}
+    counts = {len(t) for t in times.values()}
+    if len(counts) != 1 or 0 in counts:
+        raise ValueError("Each method must report the same nonzero number of cases")
+    jumps = [t[t <= max_budget] for t in times.values()]
+    grid = np.unique(np.concatenate(([0, max_budget], *jumps)))
+    fractions = {
+        method: np.searchsorted(t, grid, side="right") / len(t) for method, t in times.items()
+    }
+    return grid, fractions

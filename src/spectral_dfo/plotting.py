@@ -1,64 +1,54 @@
-"""Matplotlib renderers for the data and performance profiles."""
-from __future__ import annotations
-import os
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+"""Render the paper's three DFD curves as a standalone PDF."""
 
+import shutil
+from functools import lru_cache
+from io import BytesIO
+from pathlib import Path
+
+import matplotlib as mpl
+from matplotlib.figure import Figure
 
 METHOD_STYLES = {
-    "dfbd_spectral": ("-",  "#1f77b4", "DFBD + spectral design"),
-    "dfbd_coord_ls": ("-.", "#9467bd", "DFBD + coordinate design"),
-    "dfbd_fd":       ("--", "tab:orange", "DFBD + forward differences"),
-    "pdfo":          (":",  "#000000", "PDFO (BOBYQA)"),
+    "spectral": ("-", "tab:blue", "DFD + spectral design"),
+    "coordinate": ("-.", "tab:purple", "DFD + coordinate design"),
+    "forward": ("--", "tab:orange", "DFD + forward differences"),
 }
 
 
-def plot_data_profile(
-    kappa_grid, profiles, *,
-    tau: float,
-    sigma: float,
-    savepath: str,
-    method_order: list[str] | None = None,
-) -> None:
-    plt.figure(figsize=(5.8, 3.6))
-    order = method_order or list(profiles.keys())
-    for s in order:
-        if s not in profiles:
-            continue
-        ls, color, label = METHOD_STYLES.get(s, ("-", "k", s))
-        plt.step(kappa_grid, profiles[s], where="post",
-                 color=color, linestyle=ls, linewidth=1.8, label=label)
-    plt.xlabel(r"Function evaluations / $(d+1)$")
-    plt.ylabel("Fraction of problems solved")
-    #plt.title(rf"Data profile, $\tau={tau:g}$  ($\sigma{{=}}{sigma:g}$)")
-    plt.ylim(-0.02, 1.02); plt.grid(True, alpha=0.3)
-    plt.legend(loc="lower right", fontsize=9); plt.tight_layout()
-    os.makedirs(os.path.dirname(os.path.abspath(savepath)) or ".", exist_ok=True)
-    plt.savefig(savepath, bbox_inches="tight")
-    plt.close()
+@lru_cache(maxsize=1)
+def _latex_available() -> bool:
+    """Check that the local TeX installation can render the PDF axis label."""
+    if shutil.which("latex") is None:
+        return False
+    probe = Figure(figsize=(1, 0.4))
+    probe.text(0, 0, r"$(d+1)$", usetex=True)
+    try:
+        probe.savefig(BytesIO(), format="pdf")
+    except (OSError, RuntimeError):
+        return False
+    return True
 
 
-def plot_perf_profile(
-    alpha_grid, profiles, *,
-    tau: float,
-    sigma: float,
-    savepath: str,
-    method_order: list[str] | None = None,
-) -> None:
-    plt.figure(figsize=(5.8, 3.6))
-    order = method_order or list(profiles.keys())
-    for s in order:
-        if s not in profiles:
-            continue
-        ls, color, label = METHOD_STYLES.get(s, ("-", "k", s))
-        plt.step(alpha_grid, profiles[s], where="post",
-                 color=color, linestyle=ls, linewidth=1.8, label=label)
-    plt.xlabel(r"Performance ratio $\alpha$")
-    plt.ylabel("Fraction of problems")
-    plt.title(rf"Performance profile, $\tau={tau:g}$  ($\sigma{{=}}{sigma:g}$)")
-    plt.ylim(-0.02, 1.02); plt.grid(True, alpha=0.3)
-    plt.legend(loc="lower right", fontsize=9); plt.tight_layout()
-    os.makedirs(os.path.dirname(os.path.abspath(savepath)) or ".", exist_ok=True)
-    plt.savefig(savepath, bbox_inches="tight")
-    plt.close()
+def plot_data_profile(grid, fractions, savepath: Path) -> None:
+    """Draw each step at its first qualifying evaluation."""
+    with mpl.rc_context({"text.usetex": _latex_available(), "path.simplify": False}):
+        fig = Figure(figsize=(5.8, 3.6))
+        ax = fig.subplots()
+        for method, (style, color, label) in METHOD_STYLES.items():
+            ax.step(
+                grid,
+                fractions[method],
+                where="post",
+                color=color,
+                linestyle=style,
+                linewidth=1.8,
+                label=label,
+            )
+        ax.set_xlabel(r"Function evaluations / $(d+1)$")
+        ax.set_ylabel("Fraction of problems solved")
+        ax.set_ylim(-0.02, 1.02)
+        ax.grid(True, alpha=0.3)
+        ax.legend(loc="lower right", fontsize=9)
+        fig.tight_layout()
+        savepath.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(savepath, bbox_inches="tight")
